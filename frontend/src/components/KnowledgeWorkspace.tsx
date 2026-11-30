@@ -154,11 +154,20 @@ export function KnowledgeWorkspace({ identity }: { identity: Identity }) {
     setError('')
     try {
       const result = await api.upload(data, logicalDocumentId)
-      if (result.queued && result.jobId) {
-        setActiveIngestion(await api.ingestion(result.jobId))
-        setNotice(`Upload received. Indexing for ${String(data.get('title') || result.documentId)} continues in the background.`)
+      if (result.jobId) {
+        const status = await api.ingestion(result.jobId)
+        setActiveIngestion(status)
+        if (status.status === 'SUCCEEDED') {
+          setNotice(`Indexed version ${result.version} for ${result.documentId}.`)
+          setShowUpload(false)
+          setRetryDocument(null)
+          form.reset()
+        } else if (status.status === 'FAILED') {
+          setError(`Indexing failed after ${status.progressChunks} chunks: ${status.errorMessage || 'unknown error'}`)
+        } else {
+          setNotice(`Upload received. Indexing for ${String(data.get('title') || result.documentId)} continues in the background.`)
+        }
         await refresh()
-        setUploading(false)
         return
       }
       setNotice(result.duplicate

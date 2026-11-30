@@ -29,7 +29,7 @@ test('demo login, ACL-aware chat/source, upload/versioning, trace, and evaluatio
     buffer: Buffer.from('# E2E Policy\nThe maintenance window starts at 02:00 UTC.'),
   })
   await page.getByRole('button', { name: 'Upload & index' }).click()
-  await expect(page.getByText(new RegExp(`Indexed version 1 for ${documentId}`))).toBeVisible({ timeout: 30_000 })
+  await expectActiveVersion(page, documentId, 1)
 
   await page.getByRole('button', { name: 'Add document' }).click()
   await page.getByLabel('Logical document ID').fill(documentId)
@@ -43,7 +43,7 @@ test('demo login, ACL-aware chat/source, upload/versioning, trace, and evaluatio
     buffer: Buffer.from('# E2E Policy\nThe maintenance window starts at 03:00 UTC.'),
   })
   await page.getByRole('button', { name: 'Upload & index' }).click()
-  await expect(page.getByText(new RegExp(`Indexed version 2 for ${documentId}`))).toBeVisible({ timeout: 30_000 })
+  await expectActiveVersion(page, documentId, 2)
 
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await expect(page.locator('.version-expansion .version-tag').first()).toHaveText('v2')
@@ -98,3 +98,12 @@ test('upload validation uses structured client error text', async ({ page }) => 
   await expect(page.getByText(/Upload rejected: Uploaded file content does not match its filename extension/))
     .toBeVisible({ timeout: 15_000 })
 })
+
+async function expectActiveVersion(page: import('@playwright/test').Page, documentId: string, version: number) {
+  await expect.poll(async () => {
+    const response = await page.request.get(`/api/documents/${encodeURIComponent(documentId)}/versions`)
+    if (!response.ok()) return false
+    const versions = await response.json() as Array<{ version: number; active: boolean }>
+    return versions.some(candidate => candidate.version === version && candidate.active)
+  }, { timeout: 30_000 }).toBe(true)
+}

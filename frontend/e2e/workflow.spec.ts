@@ -22,7 +22,7 @@ test('demo login, ACL-aware chat/source, upload/versioning, trace, and evaluatio
   await page.getByLabel('Document title').fill(title)
   await page.getByLabel('Department').selectOption('PUBLIC')
   await page.getByLabel('Classification').selectOption('PUBLIC')
-  await page.getByLabel('Allowed roles').fill('PUBLIC')
+  await page.getByRole('group', { name: 'Allowed roles' }).getByRole('checkbox', { name: 'PUBLIC' }).check()
   await page.locator('input[name="file"]').setInputFiles({
     name: 'policy.txt',
     mimeType: 'text/plain',
@@ -36,7 +36,7 @@ test('demo login, ACL-aware chat/source, upload/versioning, trace, and evaluatio
   await page.getByLabel('Document title').fill(title)
   await page.getByLabel('Department').selectOption('PUBLIC')
   await page.getByLabel('Classification').selectOption('PUBLIC')
-  await page.getByLabel('Allowed roles').fill('PUBLIC')
+  await page.getByRole('group', { name: 'Allowed roles' }).getByRole('checkbox', { name: 'PUBLIC' }).check()
   await page.locator('input[name="file"]').setInputFiles({
     name: 'policy-v2.txt',
     mimeType: 'text/plain',
@@ -88,7 +88,7 @@ test('upload validation uses structured client error text', async ({ page }) => 
   const documentId = `doc-invalid-${Date.now()}`
   await page.getByLabel('Logical document ID').fill(documentId)
   await page.getByLabel('Document title').fill('Spoofed PDF')
-  await page.getByLabel('Allowed roles').fill('PUBLIC')
+  await page.getByRole('group', { name: 'Allowed roles' }).getByRole('checkbox', { name: 'PUBLIC' }).check()
   await page.locator('input[name="file"]').setInputFiles({
     name: 'spoof.pdf',
     mimeType: 'application/pdf',

@@ -54,7 +54,8 @@ export function KnowledgeWorkspace({ identity }: { identity: Identity }) {
           const currentDocument = (await api.documents()).find(document => document.id === activeIngestion.documentId)
           if (currentDocument?.ingestionJobId !== activeIngestion.jobId) {
             const latestJob = await api.activeIngestion(activeIngestion.documentId)
-            if (latestJob) {
+            // A completed job can leave the document's active-job slot; still poll it to run success handling.
+            if (latestJob && latestJob.jobId !== activeIngestion.jobId) {
               setActiveIngestion(latestJob)
               return
             }

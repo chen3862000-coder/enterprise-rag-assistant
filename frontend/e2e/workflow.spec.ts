@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('demo login, ACL-aware chat/source, upload/versioning, trace, and evaluation', async ({ page }) => {
+  // This workflow includes offline evaluation, which may take longer than the shared 30-second test timeout.
+  test.setTimeout(120_000)
   const documentId = `doc-e2e-${Date.now()}`
   const title = `E2E Policy ${documentId.slice(-8)}`
   await page.goto('/')

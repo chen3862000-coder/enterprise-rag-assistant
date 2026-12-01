@@ -2,8 +2,6 @@ package com.acme.rag.evaluation;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,16 +9,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/** Loads the shared answer-quality JSONL and validates its separate content-signoff manifest. */
+/** Loads externally stored answer-quality JSONL with hash-bound sign-off and corpus manifests. */
 @Component
 public final class AnswerQualitySuiteLoader {
-    private static final String RESOURCE = "evals/answer-quality-draft-v1.jsonl";
     private final ObjectMapper mapper;
     private final AnswerQualitySignoffValidator signoffs;
 
@@ -28,12 +24,6 @@ public final class AnswerQualitySuiteLoader {
     public AnswerQualitySuiteLoader(ObjectMapper mapper, AnswerQualitySignoffValidator signoffs) {
         this.mapper = mapper;
         this.signoffs = signoffs;
-    }
-
-    /** Returns the English cases covered by the exact hash-bound content sign-off manifest. */
-    public List<AnswerQualityScenario> loadApproved() {
-        List<AnswerQualityScenario> cases = loadAll();
-        return approvedCases(cases, signoffs.approvedIds(cases));
     }
 
     /** Loads externally stored cases only when their separate hash-bound sign-off is valid. */
@@ -65,19 +55,9 @@ public final class AnswerQualitySuiteLoader {
         return active;
     }
 
-    /** Loads the review draft for dry-run reporting without permitting capture or model execution. */
-    public List<AnswerQualityScenario> loadForReview() {
-        return loadAll();
-    }
-
     /** Loads an external draft for dry-run reporting without permitting capture or model execution. */
     public List<AnswerQualityScenario> loadForReview(Path suitePath) {
         return loadAll(suitePath);
-    }
-
-    /** Hashes the exact bundled JSONL bytes so user approval binds to every answer/evidence label. */
-    public String sha256() {
-        return signoffs.suiteSha256();
     }
 
     /** Hashes the exact bytes of an external suite for the run-plan fingerprint. */
@@ -93,20 +73,6 @@ public final class AnswerQualitySuiteLoader {
     /** Returns the verified corpus hash pinned by a custody attestation, or empty for legacy suites. */
     public String corpusManifestSha256(Path signoffPath, Path corpusManifestPath) {
         return signoffs.corpusManifestSha256(signoffPath, corpusManifestPath);
-    }
-
-    /** Hashes the bundled sign-off sidecar for the default capture plan. */
-    public String signoffSha256() {
-        return signoffs.signoffSha256();
-    }
-
-    private List<AnswerQualityScenario> loadAll() {
-        try (InputStream stream = new ClassPathResource(RESOURCE).getInputStream();
-             BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-            return readCases(reader);
-        } catch (IOException | JacksonException exception) {
-            throw new IllegalStateException("Unable to load answer-quality suite", exception);
-        }
     }
 
     private List<AnswerQualityScenario> loadAll(Path suitePath) {

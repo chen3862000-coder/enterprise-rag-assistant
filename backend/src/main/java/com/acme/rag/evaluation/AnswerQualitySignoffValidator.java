@@ -11,7 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -19,22 +18,12 @@ import tools.jackson.databind.ObjectMapper;
 /** Validates the hash-bound content approval separately from per-run execution approval. */
 @Component
 public final class AnswerQualitySignoffValidator {
-    private static final String SUITE_RESOURCE = "evals/answer-quality-draft-v1.jsonl";
-    private static final String SIGNOFF_RESOURCE = "evals/answer-quality-signoff-v1.json";
     private static final String DEFERRED_STATUS = "DEFERRED_NOT_ENGLISH_V1";
     private final ObjectMapper mapper;
 
     @SuppressFBWarnings(value = "EI_EXPOSE_REP2", justification = "The shared Spring ObjectMapper is private and never exposed")
     public AnswerQualitySignoffValidator(ObjectMapper mapper) {
         this.mapper = mapper;
-    }
-
-    /** Returns the approved IDs after validating suite hash, reviewer metadata, and deferred IDs. */
-    public Set<String> approvedIds(List<AnswerQualityScenario> cases) {
-        AnswerQualitySuiteApproval signoff = loadSignoff();
-        validateMetadata(signoff, fileName(Path.of(SUITE_RESOURCE)), suiteSha256());
-        validateCaseAccounting(cases, signoff);
-        return Set.copyOf(signoff.approvedCaseIds());
     }
 
     /** Validates an external sealed suite and its separate sign-off artifact. */
@@ -65,24 +54,6 @@ public final class AnswerQualitySignoffValidator {
         return signoff.corpusManifestSha256();
     }
 
-    /** Hashes the exact classpath JSONL bytes for approval and run-fingerprint generation. */
-    public String suiteSha256() {
-        try (InputStream stream = new ClassPathResource(SUITE_RESOURCE).getInputStream()) {
-            return digest(stream.readAllBytes());
-        } catch (IOException | NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("Unable to fingerprint answer-quality suite", exception);
-        }
-    }
-
-    /** Hashes the bundled sign-off so per-run approval is bound to the exact sidecar bytes. */
-    public String signoffSha256() {
-        try (InputStream stream = new ClassPathResource(SIGNOFF_RESOURCE).getInputStream()) {
-            return digest(stream.readAllBytes());
-        } catch (IOException | NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("Unable to fingerprint answer-quality suite sign-off", exception);
-        }
-    }
-
     /** Hashes an external suite file for a run-specific approval fingerprint. */
     public String suiteSha256(Path path) {
         try {
@@ -98,14 +69,6 @@ public final class AnswerQualitySignoffValidator {
             return digest(Files.readAllBytes(path));
         } catch (IOException | NoSuchAlgorithmException exception) {
             throw new IllegalStateException("Unable to fingerprint answer-quality suite sign-off", exception);
-        }
-    }
-
-    private AnswerQualitySuiteApproval loadSignoff() {
-        try (InputStream stream = new ClassPathResource(SIGNOFF_RESOURCE).getInputStream()) {
-            return mapper.readValue(stream, AnswerQualitySuiteApproval.class);
-        } catch (IOException | JacksonException exception) {
-            throw new IllegalStateException("Unable to load answer-quality suite sign-off", exception);
         }
     }
 

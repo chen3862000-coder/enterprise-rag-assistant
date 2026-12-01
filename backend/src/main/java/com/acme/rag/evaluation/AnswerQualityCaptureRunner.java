@@ -58,6 +58,9 @@ public final class AnswerQualityCaptureRunner implements ApplicationRunner {
         this.corpusManifestPath = options.corpusManifestPath();
         this.execute = options.execute();
         this.approvalFingerprint = options.approvalFingerprint();
+        if (suitePath == null) {
+            throw new IllegalStateException("Set app.evaluation.answer-capture.suite to an external signed suite");
+        }
         if (metadata.ingestionWorkerEnabled() || metadata.seedEnabled()) {
             throw new IllegalStateException(
                     "Disable ingestion workers and seed ingestion for local answer capture");
@@ -143,22 +146,19 @@ public final class AnswerQualityCaptureRunner implements ApplicationRunner {
     }
 
     private List<AnswerQualityScenario> loadForReview() {
-        return suitePath == null ? suite.loadForReview() : suite.loadForReview(suitePath);
+        return suite.loadForReview(suitePath);
     }
 
     private List<AnswerQualityScenario> loadApproved() {
-        if (suitePath == null) {
-            return suite.loadApproved();
-        }
         return suite.loadApproved(suitePath, signoffPath, corpusManifestPath);
     }
 
     private String suiteSha256() {
-        return suitePath == null ? suite.sha256() : suite.sha256(suitePath);
+        return suite.sha256(suitePath);
     }
 
     private String signoffSha256() {
-        return signoffPath == null ? suite.signoffSha256() : suite.signoffSha256(signoffPath);
+        return suite.signoffSha256(signoffPath);
     }
 
     private static void ensureOutsideRepository(Path output) {

@@ -28,3 +28,6 @@ python-backend/*.egg-info/
 cookies.txt
 evals/reports/*
 !evals/reports/.gitkeep
+# Locally sealed answer-quality data contains reference answers and evidence excerpts.
+evals/answer-quality-draft-v1.jsonl
+evals/answer-quality-signoff-v1.json

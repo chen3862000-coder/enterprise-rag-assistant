@@ -147,8 +147,6 @@
                 <targetPath>evals</targetPath>
                 <includes>
                     <include>dataset.jsonl</include>
-                    <include>answer-quality-draft-v1.jsonl</include>
-                    <include>answer-quality-signoff-v1.json</include>
                 </includes>
             </resource>
             <resource>

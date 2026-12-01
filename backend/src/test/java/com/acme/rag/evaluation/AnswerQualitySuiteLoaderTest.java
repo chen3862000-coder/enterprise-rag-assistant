@@ -19,16 +19,6 @@ class AnswerQualitySuiteLoaderTest {
     Path temporaryDirectory;
 
     @Test
-    void loadsHashSignedEnglishCasesWithoutApprovingLiveExecution() {
-        ObjectMapper mapper = new ObjectMapper();
-        AnswerQualitySuiteLoader loader = new AnswerQualitySuiteLoader(
-                mapper, new AnswerQualitySignoffValidator(mapper));
-
-        assertThat(loader.loadForReview()).hasSize(16);
-        assertThat(loader.loadApproved()).hasSize(15).allMatch(scenario -> "en".equals(scenario.language()));
-    }
-
-    @Test
     void loadsExternalSuiteOnlyWithMatchingHashBoundSidecar() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         AnswerQualitySuiteLoader loader = new AnswerQualitySuiteLoader(

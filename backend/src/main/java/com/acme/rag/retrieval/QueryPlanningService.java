@@ -26,6 +26,9 @@ public class QueryPlanningService {
                     + "|[A-Za-z][A-Za-z0-9_]{2,})(?![A-Za-z0-9_])");
     private static final Pattern CJK = Pattern.compile("[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]");
     private static final Pattern CJK_RUN = Pattern.compile("[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af]+");
+    private static final Pattern CONVERSATIONAL_PREFIX = Pattern.compile(
+            "(?i)^\\s*(?:(?:according to (?:the )?available documentation|please answer|"
+                    + "state the documented answer to)\\s*[:,]?\\s*)+");
     private final QueryPlannerClient plannerClient;
     private final QueryPlanResponseParser responseParser;
     private final String provider;
@@ -219,7 +222,8 @@ public class QueryPlanningService {
     }
 
     private static String normalizeQuery(String query) {
-        return normalizeWhitespace(Normalizer.normalize(query, Normalizer.Form.NFKC));
+        String normalized = normalizeWhitespace(Normalizer.normalize(query, Normalizer.Form.NFKC));
+        return normalizeWhitespace(CONVERSATIONAL_PREFIX.matcher(normalized).replaceFirst(""));
     }
 
     private static String normalizeWhitespace(String value) {

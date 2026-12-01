@@ -1,7 +1,7 @@
 """Prompt-context isolation, provider-backed answers, and citation validation."""
 
 import re
-from typing import Any
+from typing import Any, cast
 
 from app.providers import DeepSeekChatProvider, DisabledChatProvider, TestChatProvider
 from app.storage import Storage
@@ -99,7 +99,22 @@ def answer_with_provider(
 ) -> str:
     """Invoke a configured model with separate system rules and evidence-bearing user content."""
 
+    return answer_with_provider_with_usage(provider, question, prompt_context)[0]
+
+
+def answer_with_provider_with_usage(
+    provider: DisabledChatProvider | DeepSeekChatProvider | TestChatProvider,
+    question: str,
+    prompt_context: str,
+) -> tuple[str, int | None, int | None]:
+    """Generate an answer and return provider usage counts where the API supplies them."""
+
     if not provider.enabled:
         raise RuntimeError("Answer generation is disabled")
     user_message = f"Question:\n{question}\n\nAuthorized evidence:\n{prompt_context}"
-    return provider.generate(SYSTEM_INSTRUCTIONS, user_message)
+    if isinstance(provider, DeepSeekChatProvider):
+        return cast(
+            tuple[str, int | None, int | None],
+            provider.generate_with_usage(SYSTEM_INSTRUCTIONS, user_message),
+        )
+    return provider.generate(SYSTEM_INSTRUCTIONS, user_message), None, None

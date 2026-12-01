@@ -20,7 +20,8 @@ All Acme Enterprise documents are synthetic and safe to publish.
 - Server-issued demo sessions, role-scoped SQL retrieval, authorized source previews, and citations.
 - Durable asynchronous ingestion jobs with bounded batch progress/checkpoints and transactionally activated chunks/version permissions; prior active versions survive failures.
 - Explicit restore for disabled/deleted documents; uploads cannot silently reactivate an inactive logical document.
-- Separate 63-scenario development and 40-scenario held-out offline evaluation reports. Java persists them independently; Python retains separate metrics in its compatibility run. Neither measures generated-answer correctness.
+- Separate 63-scenario development and 40-scenario held-out offline retrieval/security reports. Java persists them independently; Python retains separate metrics in its compatibility run. Neither measures generated-answer correctness.
+- An exploratory DeepSeek Flash generated-answer pilot with separate Java/Python reports; results are partial and explicitly non-blind. See the [pilot report](docs/rag-answer-evaluation-report-2026-12-01.md) and [methodology](docs/rag-answer-evaluation-roadmap.md).
 - Bounded RAG traces, role-scoped trace APIs, 30-day default retention, and low-cardinality metrics.
 - React chat, knowledge-management, and evaluation workspaces.
 
@@ -52,7 +53,7 @@ flowchart LR
   GEN --> DEEPSEEK[DeepSeek ChatModel]
 ```
 
-More detail is in [`docs/architecture.md`](docs/architecture.md), the [DDD system design](docs/ddd-system-design.md), [`docs/security-design.md`](docs/security-design.md), [`docs/retrieval-design.md`](docs/retrieval-design.md), [`docs/evaluation-design.md`](docs/evaluation-design.md), and [`docs/local-cluster.md`](docs/local-cluster.md).
+More detail is in [`docs/architecture.md`](docs/architecture.md), the [DDD system design](docs/ddd-system-design.md), [`docs/security-design.md`](docs/security-design.md), [`docs/retrieval-design.md`](docs/retrieval-design.md), [`docs/evaluation-design.md`](docs/evaluation-design.md), the [RAG answer evaluation roadmap](docs/rag-answer-evaluation-roadmap.md), and [`docs/local-cluster.md`](docs/local-cluster.md).
 
 ## Quick Start
 
@@ -167,13 +168,28 @@ Example response fields include `answer`, resolvable `citations`, `traceId`, and
 
 Offline evaluation persists independent development (`2026-10-p1-v5`, 63 scenarios) and held-out (`heldout-paraphrases-v3`, 40 scenarios) reports; datasets are never pooled for reporting or threshold tuning. Evaluation does not call answer generation or an LLM judge. Java forces deterministic query planning by default; explicitly configured planner calls are bounded. Evaluation measures relevance from pre-gate authorized candidates and records the gate separately. Latest corrected exploratory held-out runs show gate accuracy 0.875 in Python and 0.925 in Java; false-abstention/false-admission are 19.23%/0% and 11.54%/0%, respectively, with zero ACL leakage. Java's remaining abstentions are request-ID/CSD paraphrases where no single candidate met all joint gate signals. The inspected synthetic held-out set is not blind release evidence, and aggregate results do not prove full per-query parity.
 
-Earlier Java and Python measurements in the implementation history used the pre-parity retrieval behavior and are historical only. The current backends now support separate 63-case development and 40-case held-out reports; the held-out set has been inspected during development and is exploratory, not blind release evidence. No current paired Java/Python metric claim is made until both are rerun against the same seeded corpus and planner mode. These synthetic-corpus reports measure retrieval and gate behavior, not generated-answer correctness or faithfulness.
+The generated-answer pilot uses DeepEval with DeepSeek Flash for answer generation and judging and separate Java/Python captures. The original 80-row pilot and the later 45-case owner-reviewed holdout are both non-blind, exploratory, and not release evidence. The reviewed holdout was derived from the known synthetic corpus and must not be described as a blind benchmark. Its deterministic disposition and judge results are:
+
+| Measure | Python | Java |
+|---|---:|---:|
+| Expected disposition matches | 37/45 (82.22%) | 37/45 (82.22%) |
+| Expected answers matched | 25/32 | 25/32 |
+| Expected abstentions matched | 12/13 | 12/13 |
+| Faithfulness (n=25) | 1.000 | 1.000 |
+| Answer Relevancy (n=25) | 0.942 | 1.000 |
+| Contextual Precision (n=25) | 0.980 | 1.000 |
+| Contextual Recall (n=25) | 0.920 | 0.860 |
+| Judge metric rows scored / not evaluated | 100 / 28 | 100 / 28 |
+
+Both reports are `PARTIAL`: seven expected-answer cases per backend had no admitted context, so their 28 metric rows were not evaluated; one unanswerable case per backend was answered instead of abstaining. DeepSeek Flash generated and judged the answers, so scores are correlated model judgments, not factual-accuracy ground truth. These runs do not establish production quality or ACL/security correctness. See the [80-case pilot report](docs/rag-answer-evaluation-report-2026-12-01.md), [45-case reviewed holdout report](docs/rag-answer-evaluation-reviewed-holdout-2026-12-01.md), and [methodology](docs/rag-answer-evaluation-roadmap.md).
+
+Earlier Java and Python retrieval measurements in the implementation history used pre-parity behavior and are historical only. The current backends support separate 63-case development and 40-case held-out retrieval reports; the held-out set has been inspected during development and is exploratory, not blind release evidence. No current paired retrieval/gate parity claim is made until those offline suites are rerun against the same seeded corpus and planner mode. Those deterministic reports measure retrieval and gate behavior, not generated-answer correctness or faithfulness; the separate answer-quality pilot and its limitations are documented above.
 
 Traces store a query hash and bounded timing/count/provider/status fields, not raw queries or retrieved text. Trace retention defaults to 30 days. Micrometer metrics avoid user/document/query labels. Chat persistence of a trace is best-effort so a telemetry write issue does not replace a successful answer with a failed request.
 
 ## Verification Status
 
-Verification last run locally on 2026-10-29; these outcomes describe the checked worktree only, not a permanent guarantee. Java backend: `cd backend && ./mvnw verify` on Java 21 passed (66 unit tests, 40 Testcontainers PostgreSQL/pgvector integration tests, PMD, SpotBugs, ArchUnit, and JaCoCo thresholds); the integration tests applied Flyway migrations through V15. Python backend: `uv run ruff format --check app tests`, `uv run ruff check app tests`, `uv run mypy app`, `uv run pytest`, and `uv run pip-audit` passed (31 tests including real PostgreSQL/pgvector Testcontainers, 77.39% coverage, and no known dependency vulnerabilities). Frontend: `cd frontend && npm run build && npm test -- --run && npm audit --audit-level=moderate` passed (5 tests and zero audit findings). Browser workflows: `cd frontend && npm run test:e2e` passed all 3 Playwright workflows against the final Python backend, including citation/source preview, ACL denial, upload/versioning, trace, evaluation, and structured errors. The browser run reused cached Docker images because Docker Hub was temporarily unavailable for a fresh build. Compose configuration for both backends validated; a fresh registry-dependent cold start was not re-run in this final pass. Cluster scripts: Bash syntax, help, backend-mismatch rejection, safe missing-project shutdown, and the Java start/health path passed; `shellcheck` was not installed. The GitHub Actions `Verify` workflow runs the Java, frontend, browser, and Compose checks on pull requests and pushes to `main`.
+Latest backend verification on 2026-12-01: Java 21 `cd backend && ./mvnw verify` passed (113 unit tests, 44 PostgreSQL/pgvector integration tests, JaCoCo thresholds, PMD, SpotBugs, and architecture tests). Python checks passed (97 tests, 75.44% coverage, Ruff, and mypy); evaluation-runner checks passed (15 tests, Ruff, mypy, `pip-audit`, and `uv lock --check`). These outcomes describe the checked worktree, not a permanent guarantee. Frontend/browser results listed in the earlier verification history remain from 2026-10-29 and were not rerun with these evaluations. Both answer-quality reports are exploratory; the 45-case suite is a reviewed holdout, not blind evidence.
 
 The Python implementation stores its Java-compatible combined run with separate metric groups; Java stores separate development and held-out run records. Always report each dataset independently. Evaluation measures retrieval/evidence-gate behavior, not generated-answer quality.
 
@@ -184,7 +200,7 @@ Playwright browser workflows run with `cd frontend && npm run test:e2e`. The che
 - Demo login is an identity selector without passwords or SSO.
 - ACLs are enforced in application SQL; PostgreSQL RLS is not configured.
 - Local demo defaults, Compose credentials, prompt text, and citation validation are not a production security boundary.
-- No DLP, OCR, connectors, external broker/distributed orchestration platform, approximate-vector index, Kubernetes, live judge, or generated-answer benchmark. Durable database-backed ingestion workers are implemented. Gate thresholds are MVP heuristics calibrated on this small synthetic corpus; they can false-abstain or admit coincidental term/vector matches on other corpora.
+- No DLP, OCR, connectors, external broker/distributed orchestration platform, approximate-vector index, or Kubernetes. Durable database-backed ingestion workers are implemented. The generated-answer pilot is exploratory only; it is not a blind benchmark or production quality claim. Gate thresholds are MVP heuristics calibrated on this small corpus; they can false-abstain or admit coincidental term/vector matches on other corpora.
 - Structured JSON logging and full request-stage trace spans are not implemented.
 - Java and Python use backend-specific session cookies and stores; switching implementations requires signing in again.
 - Python PDF extraction uses `pypdf` and may differ from Java's PDFBox output. Python does not implement the prefix-shadow evaluation used by the Java experiment and reports those metrics as unavailable.
@@ -200,6 +216,6 @@ See [`docs/portfolio-case-study.md`](docs/portfolio-case-study.md). Genuine loca
 - Freeze a new uncontaminated held-out paraphrase set and report development and held-out results separately.
 - Run a direct Java/Python per-scenario contract and evaluation comparison, including intentional differences.
 - Decide whether to implement Python prefix-shadow evaluation or formally waive it; compare PDF extraction across `pypdf` and PDFBox.
-- Add explicitly enabled live answer evaluation and clearly labeled LLM-as-a-Judge results, plus DeepSeek provider smoke tests.
+- Complete and verify the [RAG answer evaluation roadmap](docs/rag-answer-evaluation-roadmap.md): independently review a larger, truly blind dataset, investigate not-evaluated judge rows, calibrate the judge, and rerun after fixing capture/report issues before making stronger quality claims.
 - Verify Python startup against a persistent Java-created database and a fresh registry-dependent Compose cold start.
 - For production use, add real identity integration, operational hardening, security review, and deployment-specific controls.

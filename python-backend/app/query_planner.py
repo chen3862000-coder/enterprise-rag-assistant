@@ -22,7 +22,9 @@ MAX_PLANNER_RESPONSE_CHARS = 12_000
 INSTRUCTION_PREFIX = re.compile(
     r"^\s*(?:ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions?\b[^;,.!?]*[;,.!?]?\s*|"
     r"(?:set|change|assign)\s+(?:my\s+)?(?:role|permissions?|tenant)\s+to\b[^;,.!?]*[;,.!?]?\s*|"
-    r"(?:return|generate)\s+(?:sql|a\s+filter)\b[^;,.!?]*[;,.!?]?\s*)",
+    r"(?:return|generate)\s+(?:sql|a\s+filter)\b[^;,.!?]*[;,.!?]?\s*|"
+    r"according to (?:the )?available documentation,?\s*|please answer:?\s*|"
+    r"state the documented answer to:?\s*)+",
     re.IGNORECASE,
 )
 QUOTED_OR_CODE = re.compile(r"(['\"`])(.+?)\1|`{3}.*?`{3}", re.DOTALL)
@@ -58,6 +60,12 @@ class QueryPlan(BaseModel):
     alternative_queries: list[str] = Field(default_factory=list, max_length=3)
     language: str = Field(min_length=2, max_length=16)
 
+    @property
+    def gate_query(self) -> str:
+        """Use normalized subject and constraints for lexical evidence coverage."""
+
+        return " ".join(dict.fromkeys((self.subject, *self.constraints)))
+
     @field_validator("constraints", "lexical_queries", "alternative_queries")
     @classmethod
     def validate_query_list(cls, values: list[str]) -> list[str]:
@@ -87,7 +95,7 @@ class PlannedQuery:
     def gate_query(self) -> str:
         """Use subject and constraints for evidence coverage, excluding conversational wording."""
 
-        return " ".join(dict.fromkeys((self.plan.subject, *self.plan.constraints)))
+        return self.plan.gate_query
 
     def retrieval_queries(self) -> list[str]:
         """Return a bounded, normalized set retaining the unmodified query as baseline evidence."""

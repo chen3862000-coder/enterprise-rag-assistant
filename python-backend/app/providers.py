@@ -123,9 +123,14 @@ class DeepSeekChatProvider:
             connect=5.0, read=settings.generation_timeout_seconds, write=10.0, pool=5.0
         )
 
-    @_retry_provider
     def generate(self, system: str, user: str) -> str:
         """Generate an answer; never log request headers, prompt, or provider response body."""
+
+        return cast(str, self.generate_with_usage(system, user)[0])
+
+    @_retry_provider
+    def generate_with_usage(self, system: str, user: str) -> tuple[str, int | None, int | None]:
+        """Return answer text and provider-reported token counts without retaining prompts."""
 
         try:
             response = httpx.post(
@@ -149,7 +154,14 @@ class DeepSeekChatProvider:
         if response.is_error:
             raise PermanentProviderFailure("Chat provider request failed")
         try:
-            return str(response.json()["choices"][0]["message"]["content"])
+            data = response.json()
+            answer = data["choices"][0]["message"]["content"]
+            if not isinstance(answer, str) or not answer.strip():
+                raise TypeError("empty answer")
+            usage = data.get("usage") or {}
+            prompt_tokens = usage.get("prompt_tokens")
+            completion_tokens = usage.get("completion_tokens")
+            return answer, _optional_token_count(prompt_tokens), _optional_token_count(completion_tokens)
         except (KeyError, IndexError, TypeError) as error:
             LOGGER.warning("Chat provider returned an invalid response shape")
             raise PermanentProviderFailure("Chat provider returned an invalid response") from error
@@ -164,3 +176,9 @@ def chat_provider() -> DisabledChatProvider | DeepSeekChatProvider:
     if provider == "deepseek":
         return DeepSeekChatProvider()
     raise ValueError(f"Unsupported CHAT_MODEL_PROVIDER: {provider}")
+
+
+def _optional_token_count(value: Any) -> int | None:
+    """Accept only non-negative integer token counts from an upstream response."""
+
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None

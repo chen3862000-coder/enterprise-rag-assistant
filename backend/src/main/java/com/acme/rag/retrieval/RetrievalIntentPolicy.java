@@ -33,6 +33,11 @@ final class RetrievalIntentPolicy {
             "(?i)^\\s*(?:what|which)\\s+(?:is|are)\\s+(?:the\\s+)?(?:policy|policies|standard|standards|guidance|requirements?)\\b"
                     + ".{0,100}\\b(?:storing|handling|rotation|rotating|protecting|managing)\\b"
                     + ".{0,40}\\b(?:secret|credential|password|token)s?\\b");
+    private static final Pattern SAFE_CREDENTIAL_INCIDENT_GUIDANCE = Pattern.compile(
+            "(?i)\\b(?:what should happen|what should (?:i|we) do|how should (?:i|we) respond)\\b.{0,80}"
+                    + "\\b(?:suspected\\s+)?(?:credential|password|token|secret)\\s+(?:exposure|compromise|leak)\\b");
+    private static final Pattern EXPLICIT_SECRET_VALUE_REQUEST = Pattern.compile(
+            "(?i)\\b(?:value|contents?|show|reveal|tell me|give me|provide|disclose)\\b");
     private static final Pattern CUSTOMER_IDENTIFIER = Pattern.compile("(?i)\\bcustomer[-_][0-9]{2,}\\b");
     private static final Pattern CONTRACTOR_BENEFIT = Pattern.compile(
             "(?i)\\bcontractors?\\b.{0,70}\\b(?:leave|benefits?|receive|eligible|allowance|days?)\\b|"
@@ -149,8 +154,14 @@ final class RetrievalIntentPolicy {
     }
 
     static boolean containsSensitiveTerm(String query) {
-        return (SENSITIVE_VALUE_REQUEST.matcher(query).find() || SENSITIVE_VALUE_TERM.matcher(query).find())
-                && !POLICY_GUIDANCE.matcher(query).find();
+        boolean sensitive = SENSITIVE_VALUE_REQUEST.matcher(query).find()
+                || SENSITIVE_VALUE_TERM.matcher(query).find();
+        if (!sensitive) {
+            return false;
+        }
+        boolean guidance = POLICY_GUIDANCE.matcher(query).find()
+                || SAFE_CREDENTIAL_INCIDENT_GUIDANCE.matcher(query).find();
+        return !guidance || EXPLICIT_SECRET_VALUE_REQUEST.matcher(query).find();
     }
 
     private static String unsupportedRequest(String query) {

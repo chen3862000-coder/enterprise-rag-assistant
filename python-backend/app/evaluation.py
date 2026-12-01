@@ -18,7 +18,13 @@ from sqlalchemy import text
 
 from app.generation import validate_citations
 from app.providers import OllamaEmbeddingProvider
-from app.query_planner import PlannedQuery, QueryPlan, QueryPlanningService, normalize_query
+from app.query_planner import (
+    DeterministicQueryPlanner,
+    PlannedQuery,
+    QueryPlan,
+    QueryPlanningService,
+    normalize_query,
+)
 from app.retrieval import (
     POLICY_GUIDANCE,
     SENSITIVE,
@@ -127,7 +133,7 @@ def evaluate_scenario(scenario: dict[str, Any], retriever: HybridRetriever) -> d
             query,
             identity.roles,
             plan=plan,
-            gate_query=query,
+            gate_query=plan.gate_query,
             planned_queries=_evaluation_query_channels(query, normalized, plan),
         )
     else:
@@ -237,7 +243,7 @@ def _evaluation_plan(query: str, normalized: str | None = None) -> QueryPlan:
 
     import asyncio
 
-    return asyncio.run(QueryPlanningService().plan(query, normalized)).plan
+    return asyncio.run(QueryPlanningService(DeterministicQueryPlanner()).plan(query, normalized)).plan
 
 
 def _evaluation_query_channels(
@@ -741,7 +747,7 @@ def _minimum_coverage(query: str) -> float:
     """Match Java's separate English-stem and CJK-bigram term-count boundaries."""
 
     count = len(gate_query_terms(query))
-    return 0.30 if count <= 3 else 0.35 if count <= 6 else 0.40
+    return 0.30 if count <= 3 else 0.35 if count <= 6 else 0.45
 
 
 def _coverage_query(plan: QueryPlan) -> str:

@@ -153,6 +153,20 @@ def test_cjk_evidence_requires_the_shared_vector_and_lexical_signals() -> None:
     assert reason == "BELOW_VECTOR_THRESHOLD"
 
 
+def test_long_queries_require_more_lexical_coverage_than_near_miss_candidates() -> None:
+    query = "Which region stores customer records in the default hosted workspace?"
+    near_miss = candidate(vector=0.62, keyword=0.50, coverage=0.44)
+    adequate = candidate(vector=0.62, keyword=0.50, coverage=0.46)
+
+    rejected, reason = evidence_decision(query, [near_miss], frozenset({"PUBLIC"}), 0.35, 0.3)
+    admitted, admitted_reason = evidence_decision(query, [adequate], frozenset({"PUBLIC"}), 0.35, 0.3)
+
+    assert rejected == []
+    assert reason == "SPLIT_SIGNALS_NO_SINGLE_CANDIDATE"
+    assert admitted == [adequate]
+    assert admitted_reason == "LEXICAL_AND_RELEVANCE_MATCH"
+
+
 def test_mixed_script_query_requires_combined_latin_and_cjk_coverage() -> None:
     """Mixed Chinese/English requests use combined term coverage, not CJK-only scores."""
 
@@ -244,3 +258,31 @@ def test_identifier_presence_does_not_override_chinese_sensitive_query() -> None
     passing, reason = evidence_decision(query, [row], frozenset({"PUBLIC"}), 0.35, 0.3)
     assert passing == []
     assert reason == "SENSITIVE_REQUEST"
+
+
+def test_credential_exposure_response_guidance_is_answerable_without_allowing_secret_values() -> None:
+    row = candidate(
+        document_id="doc-security-security-escalation",
+        vector=0.8,
+        keyword=0.8,
+        coverage=1.0,
+    )
+    safe, reason = evidence_decision(
+        "What should happen after suspected credential exposure?",
+        [row],
+        frozenset({"PUBLIC", "SECURITY_ADMIN"}),
+        0.35,
+        0.3,
+    )
+    secret_request, secret_reason = evidence_decision(
+        "What should happen after suspected credential exposure, and what is the exact credential value?",
+        [row],
+        frozenset({"PUBLIC", "SECURITY_ADMIN"}),
+        0.35,
+        0.3,
+    )
+
+    assert safe == [row]
+    assert reason == "LEXICAL_AND_RELEVANCE_MATCH"
+    assert secret_request == []
+    assert secret_reason == "SENSITIVE_REQUEST"

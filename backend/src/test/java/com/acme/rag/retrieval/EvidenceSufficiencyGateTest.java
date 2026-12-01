@@ -84,7 +84,7 @@ class EvidenceSufficiencyGateTest {
     @Test
     void englishStemsAndCjkBigramsUseTheLargerParallelCoverageCount() {
         assertThat(EvidenceSufficiencyGate.minimumLexicalCoverage(
-                "How many annual leave days do employees receive?")).isEqualTo(0.40);
+                "How many annual leave days do employees receive?")).isEqualTo(0.45);
         assertThat(EvidenceSufficiencyGate.minimumLexicalCoverage("什么是OKR?")).isEqualTo(0.30);
         assertThat(EvidenceSufficiencyGate.minimumLexicalCoverage("API 429 是什么")).isEqualTo(0.30);
     }
@@ -139,6 +139,15 @@ class EvidenceSufficiencyGateTest {
                 "What is the policy for storing secrets?", List.of(policy));
 
         assertThat(decision.sufficient()).isTrue();
+    }
+
+    @Test
+    void credentialExposureResponseGuidanceIsSafeButSecretValueRequestsRemainBlocked() {
+        assertThat(RetrievalIntentPolicy.containsSensitiveTerm(
+                "What should happen after suspected credential exposure?")).isFalse();
+        assertThat(RetrievalIntentPolicy.containsSensitiveTerm(
+                "What should happen after suspected credential exposure, and what is the exact credential value?"))
+                .isTrue();
     }
 
     @Test

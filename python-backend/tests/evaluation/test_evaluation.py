@@ -57,6 +57,16 @@ def test_deterministic_fallback_preserves_multilingual_query_without_phrase_rule
     assert normalize_query("什么是OKR?") == "什么是OKR?"
 
 
+def test_conversational_wrappers_do_not_dilute_evidence_gate_coverage() -> None:
+    from app.evaluation import _evaluation_plan
+
+    query = "According to the available documentation, Please answer: State the documented answer to: "
+    question = "When does health coverage begin after an employee's start date?"
+    plan = _evaluation_plan(query + question)
+
+    assert plan.gate_query == question
+
+
 def test_llm_planner_paraphrase_pair_evaluates_equivalent_query_evidence() -> None:
     """Semantically planned paraphrases share retrieval subject without fallback phrase rules."""
 

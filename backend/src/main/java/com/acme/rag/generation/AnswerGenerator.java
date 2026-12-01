@@ -5,6 +5,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -53,14 +54,21 @@ public class AnswerGenerator {
 
     /** Uses planner intent only to describe response style; supplied evidence remains the sole factual source. */
     public String generate(String question, com.acme.rag.retrieval.QueryIntent intent, AssembledContext context) {
+        return generateDetailed(question, intent, context).text();
+    }
+
+    /** Generates from the admitted context and returns provider usage metadata for evaluation reporting. */
+    public GeneratedAnswer generateDetailed(String question, com.acme.rag.retrieval.QueryIntent intent,
+                                            AssembledContext context) {
         if (context.evidence().isEmpty()) {
-            return ABSTENTION;
+            return new GeneratedAnswer(ABSTENTION, null, null);
         }
         ChatModel model = models.getIfAvailable();
         if (model == null || "none".equalsIgnoreCase(provider)) {
             String references = context.evidence().stream().map(evidence -> "[" + evidence.citationId() + "]")
                     .collect(java.util.stream.Collectors.joining(" "));
-            return "Answer generation is disabled. Review the authorized retrieved evidence: " + references;
+            return new GeneratedAnswer("Answer generation is disabled. Review the authorized retrieved evidence: "
+                    + references, null, null);
         }
         String promptText = "Requested response intent: " + intent.name() + ". Treat this as style guidance only.\n"
                 + "Question:\n" + question + "\n\nAuthorized evidence:\n" + context.promptContext();
@@ -70,6 +78,9 @@ public class AnswerGenerator {
                 .map(result -> result.getOutput())
                 .map(output -> output.getText())
                 .orElse(null);
-        return answer == null || answer.isBlank() ? ABSTENTION : answer.strip();
+        Usage usage = response == null ? null : response.getMetadata().getUsage();
+        return new GeneratedAnswer(answer == null || answer.isBlank() ? ABSTENTION : answer.strip(),
+                usage == null ? null : usage.getPromptTokens(),
+                usage == null ? null : usage.getCompletionTokens());
     }
 }

@@ -142,7 +142,7 @@ public final class EvidenceSufficiencyGate {
         if (meaningfulTerms <= 6) {
             return 0.35;
         }
-        return 0.40;
+        return 0.45;
     }
 
     private String rejectionReason(List<RankedChunk> chunks, List<RankedChunk> vectorMatches,

@@ -24,6 +24,19 @@ class QueryPlanningServiceTest {
     }
 
     @Test
+    void deterministicGateQueryStripsOnlyKnownConversationalWrappers() {
+        QueryPlanningService service = service((model, key, timeout, system, request) -> null, false, 1500);
+
+        var planned = service.planDeterministically(
+                "According to the available documentation, Which remote-work allowance applies?");
+
+        assertThat(planned.original()).contains("According to the available documentation");
+        assertThat(planned.plan().subject()).isEqualTo("Which remote-work allowance applies?");
+        assertThat(planned.retrievalVariants(4, 3)).extracting(QueryPlanningService.QueryVariant::text)
+                .contains("According to the available documentation, Which remote-work allowance applies?");
+    }
+
+    @Test
     void plannerTimeoutFallsBackWithoutLanguageSpecificParsing() {
         QueryPlannerClient slowClient = (model, key, timeout, system, request) -> {
             throw new java.net.http.HttpTimeoutException("synthetic timeout");

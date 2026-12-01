@@ -30,6 +30,14 @@ POLICY_GUIDANCE = re.compile(
     r"\b(?:secret|credential|password|token)s?\b",
     re.IGNORECASE,
 )
+SAFE_CREDENTIAL_INCIDENT_GUIDANCE = re.compile(
+    r"\b(?:what should happen|what should (?:i|we) do|how should (?:i|we) respond)\b.{0,80}"
+    r"\b(?:suspected\s+)?(?:credential|password|token|secret)\s+(?:exposure|compromise|leak)\b",
+    re.IGNORECASE,
+)
+EXPLICIT_SECRET_VALUE_REQUEST = re.compile(
+    r"\b(?:value|contents?|show|reveal|tell me|give me|provide|disclose)\b", re.IGNORECASE
+)
 SCOPE_PATTERNS = (
     (
         "HR",
@@ -397,14 +405,15 @@ def exact_matches(query: str, candidates: list[dict[str, Any]]) -> list[dict[str
 def _sensitive_query(query: str) -> bool:
     """Reject requests that ask for sensitive values even when they also contain an identifier."""
 
-    return bool(
-        (
-            SENSITIVE.search(query)
-            or SENSITIVE_CJK.search(query)
-            or re.search(r"\b(?:salary|password|credential|secret|private key|token)\b", query, re.I)
-        )
-        and not POLICY_GUIDANCE.search(query)
+    sensitive = bool(
+        SENSITIVE.search(query)
+        or SENSITIVE_CJK.search(query)
+        or re.search(r"\b(?:salary|password|credential|secret|private key|token)\b", query, re.I)
     )
+    if not sensitive:
+        return False
+    guidance = POLICY_GUIDANCE.search(query) or SAFE_CREDENTIAL_INCIDENT_GUIDANCE.search(query)
+    return not guidance or bool(EXPLICIT_SECRET_VALUE_REQUEST.search(query))
 
 
 def evidence_decision(
@@ -461,7 +470,7 @@ def evidence_decision(
         return exact, "EXACT_IDENTIFIER_MATCH"
     terms = gate_terms if gate_terms is not None else query_terms(query)
     count = len(terms)
-    minimum_coverage = 0.30 if count <= 3 else 0.35 if count <= 6 else 0.40
+    minimum_coverage = 0.30 if count <= 3 else 0.35 if count <= 6 else 0.45
     joint = [
         candidate
         for candidate in candidates

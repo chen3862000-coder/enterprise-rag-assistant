@@ -1,0 +1,82 @@
+# Template only: not a runnable provider configuration until the selected
+# endpoint/model is verified and its adapter is implemented and approved.
+# Never put credential values in this file. Supply values through the named
+# environment variables in the protected evaluation environment.
+schemaVersion: 1
+
+# DeepSeek Flash is the selected judge. Reuse DEEPSEEK_API_KEY from the process
+# environment or ignored root .env; never fall back to GPT or Qwen.
+defaultProfile: deepseek
+evalMode: llm
+
+profiles:
+  gpt:
+    enabled: false
+    adapter: openai-chat-completions
+    modelIdEnv: EVAL_GPT_MODEL_ID
+    baseUrlEnv: EVAL_GPT_BASE_URL
+    baseUrlDefault: https://api.openai.com/v1
+    baseUrlRequired: false
+    apiKeyEnv: EVAL_GPT_API_KEY
+    apiMode: chat_completions
+    structuredOutput: json_object
+    maxTokensField: max_completion_tokens
+    temperature: null
+    timeoutSeconds: 120
+    maxRetries: 2
+    maxConcurrency: 1
+    maxOutputTokens: 2048
+    inputCostPerMillionUsd: null
+    outputCostPerMillionUsd: null
+
+  deepseek:
+    enabled: true
+    adapter: openai-chat-completions
+    modelIdEnv: EVAL_DEEPSEEK_MODEL_ID
+    modelIdDefault: deepseek-flash
+    baseUrlEnv: EVAL_DEEPSEEK_BASE_URL
+    baseUrlDefault: https://api.deepseek.com
+    baseUrlRequired: false
+    apiKeyEnv: DEEPSEEK_API_KEY
+    apiMode: chat_completions
+    structuredOutput: json_object
+    maxTokensField: max_tokens
+    temperature: null
+    # DeepSeek enables reasoning by default; disable it for stable JSON judge output.
+    extraBody:
+      thinking:
+        type: disabled
+    timeoutSeconds: 120
+    maxRetries: 2
+    maxConcurrency: 1
+    maxOutputTokens: 2048
+    # Conservative peak-rate estimates for DeepSeek Flash, cache-miss input.
+    # Source: https://api-docs.deepseek.com/quick_start/pricing
+    # Re-verify the price schedule before live execution.
+    inputCostPerMillionUsd: 0.30
+    outputCostPerMillionUsd: 1.20
+
+  qwen:
+    enabled: false
+    adapter: openai-chat-completions
+    modelIdEnv: EVAL_QWEN_MODEL_ID
+    baseUrlEnv: EVAL_QWEN_BASE_URL
+    baseUrlDefault: null
+    baseUrlRequired: true
+    apiKeyEnv: EVAL_QWEN_API_KEY
+    apiMode: chat_completions
+    maxTokensField: max_tokens
+    structuredOutput: json_object
+    temperature: 0
+    timeoutSeconds: 120
+    maxRetries: 2
+    maxConcurrency: 1
+    maxOutputTokens: 2048
+    inputCostPerMillionUsd: null
+    outputCostPerMillionUsd: null
+
+# Select one or more enabled profiles per run. Each profile produces its own
+# result/manifest. Compare profiles against the same immutable captured turns;
+# never combine their scores into one aggregate. Endpoint, model ID, API mode,
+# region, adapter version, pricing and data-handling approval must be recorded
+# in the run manifest after verification.

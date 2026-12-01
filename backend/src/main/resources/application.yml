@@ -39,6 +39,10 @@ app:
     cleanup-cron: ${TRACE_CLEANUP_CRON:0 17 3 * * *}
   evaluation:
     prefix-shadow-enabled: ${EVALUATION_PREFIX_SHADOW_ENABLED:false}
+    answer-capture:
+      enabled: false
+      execute: false
+      suite: ${ANSWER_QUALITY_SUITE:}
   demo:
     authentication-enabled: ${DEMO_AUTHENTICATION_ENABLED:true}
   retrieval:
